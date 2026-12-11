@@ -59,6 +59,15 @@ the menu looks for the folder's own `.git`, not for a parent's.
 | `<n> unpushed` | Commits on no remote, and nothing uncommitted |
 | `clean` | Neither |
 
+`<n> unpushed` counts the commits that no remote-tracking branch holds. The menu says which case it is:
+
+| In the menu | What it means |
+| --- | --- |
+| `<n> commit(s) not pushed` | The branch has an upstream, and these commits are not on it |
+| `<n> commit(s) on no remote branch (origin was never fetched)` | A remote was added but never fetched, so no remote branch is known here: fetch it, then look again |
+| `<n> commit(s) on no remote branch (this branch was never pushed)` | The remotes were fetched, and this branch has no upstream |
+| `<n> commit(s) on no remote: the repository has none` | No remote at all |
+
 ## The same from a terminal
 
 ```bash

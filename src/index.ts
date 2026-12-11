@@ -56,6 +56,58 @@ export function gitInitRefusal(dir: string): string {
 export const gitScreenCommand = (lingerTail: (label: string) => string, label: string, args: string[]) =>
   `GIT_TERMINAL_PROMPT=0 git --no-pager ${args.join(' ')}; ${lingerTail(label)}`;
 
+/** What the folder's own .git says about its remotes: how many, whether any was fetched, whether the branch has an upstream. */
+export interface RemoteFacts { remotes: string[]; fetched: string[]; upstream: boolean }
+
+/**
+ * Read from the repository's files, not by running git: the remotes in `config`, the remote-tracking
+ * branches in `refs/remotes/` and `packed-refs`, and the branch's `remote` and `merge` keys. A linked
+ * worktree's `.git` is a file that names its git folder, whose `commondir` holds the shared ones.
+ */
+export function gitRemoteFacts(projectPath: string, branch: string): RemoteFacts {
+  const none: RemoteFacts = { remotes: [], fetched: [], upstream: false };
+  let gitDir = path.join(projectPath, '.git');
+  try {
+    if (fs.statSync(gitDir).isFile()) {
+      const m = /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(gitDir, 'utf8'));
+      if (!m) return none;
+      gitDir = path.resolve(projectPath, m[1].trim());
+    }
+  } catch (_) { return none; }
+  let common = gitDir;
+  try { common = path.resolve(gitDir, fs.readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim()); } catch (_) { /* a primary checkout */ }
+  let config = '';
+  try { config = fs.readFileSync(path.join(common, 'config'), 'utf8'); } catch (_) { return none; }
+  const sections: { name: string; sub: string; body: string }[] = [];
+  const re = /^\s*\[\s*([A-Za-z0-9.-]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\]/gm;
+  const heads = [...config.matchAll(re)];
+  heads.forEach((h, i) => sections.push({ name: h[1].toLowerCase(), sub: h[2] || '', body: config.slice((h.index || 0) + h[0].length, i + 1 < heads.length ? heads[i + 1].index : config.length) }));
+  const remotes = sections.filter((x) => x.name === 'remote' && x.sub).map((x) => x.sub);
+  let packed = '';
+  try { packed = fs.readFileSync(path.join(common, 'packed-refs'), 'utf8'); } catch (_) { /* none packed */ }
+  const hasFiles = (dir: string): boolean => {
+    try { return fs.readdirSync(dir, { withFileTypes: true }).some((e) => (e.isDirectory() ? hasFiles(path.join(dir, e.name)) : e.name !== 'HEAD')); } catch (_) { return false; }
+  };
+  const fetched = remotes.filter((r) => hasFiles(path.join(common, 'refs', 'remotes', r))
+    || packed.split('\n').some((l) => l.includes(` refs/remotes/${r}/`) && !l.endsWith('/HEAD')));
+  const b = sections.find((x) => x.name === 'branch' && x.sub === branch);
+  const upstream = !!(branch && b && /^\s*remote\s*=\s*\S/m.test(b.body) && /^\s*merge\s*=\s*\S/m.test(b.body));
+  return { remotes, fetched, upstream };
+}
+
+/**
+ * The words for commits that no remote-tracking branch holds (#33): the core counts them with
+ * `git rev-list HEAD --not --remotes`, which counts every commit when a remote was never fetched.
+ */
+export function unpushedWords(n: number, f: RemoteFacts): string {
+  if (!n) return '';
+  if (!f.remotes.length) return `${n} commit(s) on no remote: the repository has none`;
+  if (f.upstream) return `${n} commit(s) not pushed`;
+  const unfetched = f.remotes.filter((r) => !f.fetched.includes(r));
+  if (!f.fetched.length) return `${n} commit(s) on no remote branch (${unfetched.slice(0, 2).join(', ')}${unfetched.length > 2 ? '…' : ''} ${unfetched.length > 1 ? 'were' : 'was'} never fetched)`;
+  return `${n} commit(s) on no remote branch (this branch was never pushed)`;
+}
+
 /** The AI items the installer places: agents in ai-agents/, skills in ai-skills/, commands in ai-commands/, prompts in ai-prompts/. */
 export const AGENTS: string[] = ['git-state-reader'];
 export const SKILLS: string[] = ['git-menu'];
@@ -102,7 +154,7 @@ export function register(api: PluginApi): void {
     const facts = [
       g.role === 'linked' ? `a worktree of ${tildePath(g.primary)}` : '',
       g.role === 'primary' ? `${g.others.length} worktree(s) live off this checkout` : '',
-      g.unpushed ? `${g.unpushed} commit(s) on no remote` : '',
+      g.unpushed ? unpushedWords(g.unpushed, gitRemoteFacts(projectPath, g.branch || '')) : '',
       g.dirty ? `${g.dirty} uncommitted change(s)` : '',
     ].filter(Boolean);
     const run = Object.entries(GIT_RUN_ACTIONS).map(([name, a]) =>

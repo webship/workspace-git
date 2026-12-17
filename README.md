@@ -1,5 +1,9 @@
 # @webship.co/workspace-git
 
+<!-- links:start -->
+**Links:** [npm](https://www.npmjs.com/package/@webship.co/workspace-git) · [GitHub](https://github.com/webship/workspace-git) · [Issues](https://github.com/webship/workspace-git/issues) · [Releases](https://github.com/webship/workspace-git/releases) · [Docs](https://webship.co/docs/webship-workspace/1.0.x/plugins/git) · [Webship Workspace](https://webship.co/docs/webship-workspace/1.0.x)
+<!-- links:end -->
+
 Git for the [Webship Workspace](https://github.com/webship/workspace) dashboard: the **GIT** menu on
 every project row. The read-only commands (status, log, diff, branches, remotes, stashes) run in a
 terminal session that stays open to be read and closes by itself; the commands that change the
@@ -11,14 +15,16 @@ What git says about a folder (its own `.git`, the worktree role, the branch, wha
 destroy) stays in the dashboard, which needs it for the clone and remove forms; this plugin reads
 those answers through `api.lib` (`hasOwnGit`, `gitWorktreeInfo`, `lingerTail`, `hostRunnerRequest`).
 
-## Use it
+## Install
 
 ```bash
 cd ~/workspace
-bash core/scripts/plugins.sh --require github:webship/workspace-git
+bash core/scripts/plugins.sh --require @webship.co/workspace-git
 bash core/scripts/plugins.sh --activate git --with-needs
 bash core/scripts/plugins.sh --install git
 ```
+
+Or the same steps with the core's command line, from the workspace: `webship-workspace plugin require git --with-needs`, then `plugin activate`, `plugin install` (and `plugin configure`) with the same name.
 
 The `workspacePlugin` block in `package.json` is the manifest the installer reads.
 

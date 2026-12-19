@@ -80,7 +80,8 @@
       "features/git.feature"
     ],
     "translations": {
-      "ar": "i18n/ar.json"
+      "ar": "i18n/ar.json",
+      "fr": "i18n/fr.json"
     }
   },
   "devDependencies": {
